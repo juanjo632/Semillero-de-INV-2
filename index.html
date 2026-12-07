@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Semáforo de Rentabilidad — Diagnóstico Financiero para Restaurantes</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar izquierdo (fiel al boceto) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-lights" aria-hidden="true">
+          <span class="dot red"></span>
+          <span class="dot yellow"></span>
+          <span class="dot green"></span>
+        </div>
+        <div>
+          <h1>Semáforo Gastro</h1>
+          <p class="brand-sub">Control financiero • Medellín</p>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="Menú principal">
+        <button class="nav-item active" data-view="semaforo">
+          <span class="nav-icon">🚦</span>
+          <span>Semáforo de Rentabilidad</span>
+        </button>
+        <button class="nav-item" data-view="platos">
+          <span class="nav-icon">🍽️</span>
+          <span>Platos e Ingredientes</span>
+        </button>
+        <button class="nav-item" data-view="gastos">
+          <span class="nav-icon">🏢</span>
+          <span>Gastos Fijos</span>
+        </button>
+        <button class="nav-item" data-view="canales">
+          <span class="nav-icon">🛵</span>
+          <span>Canales (Salón / Apps)</span>
+        </button>
+        <button class="nav-item" data-view="compras">
+          <span class="nav-icon">🧾</span>
+          <span>Compras y Proveedores</span>
+          <span class="nav-pill">Auto</span>
+        </button>
+        <button class="nav-item" data-view="combos">
+          <span class="nav-icon">🥤</span>
+          <span>Combos Rentables</span>
+        </button>
+        <button class="nav-item" data-view="competencia">
+          <span class="nav-icon">📊</span>
+          <span>Precios y Competidores</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-card">
+        <div class="sidebar-card-label">Costo fijo prorrateado</div>
+        <div class="sidebar-card-val" id="sidebar-fixed-per-dish">$0 / plato</div>
+        <p class="sidebar-card-hint" id="sidebar-fixed-hint">Basado en gastos mensuales y volumen.</p>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="btn-secondary btn-sm full-width" id="btn-reset-demo">↺ Restaurar datos demo</button>
+      </div>
+    </aside>
+
+    <!-- Área Principal -->
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="btn-mobile-menu" aria-label="Abrir menú">☰</button>
+          <div>
+            <h2 id="view-title">Semáforo de Rentabilidad</h2>
+            <p id="view-subtitle" class="topbar-sub">Descubre si realmente ganas o pierdes dinero en cada pedido.</p>
+          </div>
+        </div>
+
+        <div class="topbar-controls">
+          <div class="control-pill" title="Porcentaje mínimo de ganancia neta que deseas obtener sobre el precio de venta">
+            <label for="input-desired-margin">Rentabilidad deseada:</label>
+            <input type="number" id="input-desired-margin" min="5" max="60" step="1" />
+            <span>%</span>
+          </div>
+
+          <label class="toggle-pill" title="Incluye arriendo, nómina y servicios públicos por cada plato para ver tu utilidad real">
+            <input type="checkbox" id="toggle-fixed-costs" />
+            <span>Incluir gastos fijos</span>
+          </label>
+
+          <button class="btn-ai-scan" id="btn-open-ai-modal" title="Simula escanear una factura de proveedor con IA para actualizar costos automáticamente">
+            <span class="ai-badge">IA</span>
+            <span>Escanear Factura</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="content" id="main-content">
+        <!-- Renderizado dinámico por app.js -->
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal Escáner de Facturas IA -->
+  <div class="modal-backdrop hidden" id="ai-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="ai-tag">Módulo Inteligente • Factura → Costos</span>
+          <h3>Escáner de Facturas de Proveedores (IA)</h3>
+        </div>
+        <button class="modal-close" id="btn-close-ai-modal" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body" id="ai-modal-body"></div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="data.js"></script>
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
