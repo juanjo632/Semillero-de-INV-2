@@ -220,6 +220,15 @@ body {
   gap: 12px;
 }
 
+.topbar-logo {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  border-radius: 10px;
+  flex-shrink: 0;
+  background: #fff;
+}
+
 .mobile-menu-btn {
   display: none;
   background: var(--surface-alt);
@@ -895,5 +904,9 @@ tr:last-child td {
   }
   .content {
     padding: 14px;
+  }
+  .topbar-logo {
+    width: 44px;
+    height: 44px;
   }
 }
