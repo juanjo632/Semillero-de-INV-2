@@ -77,6 +77,16 @@ body {
   margin-bottom: 14px;
 }
 
+.brand-logo {
+  width: 50px;
+  height: 50px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #fff;
+  padding: 2px;
+  flex-shrink: 0;
+}
+
 .brand-lights {
   display: flex;
   flex-direction: column;
@@ -218,15 +228,6 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.topbar-logo {
-  width: 56px;
-  height: 56px;
-  object-fit: contain;
-  border-radius: 10px;
-  flex-shrink: 0;
-  background: #fff;
 }
 
 .mobile-menu-btn {
@@ -904,9 +905,5 @@ tr:last-child td {
   }
   .content {
     padding: 14px;
-  }
-  .topbar-logo {
-    width: 44px;
-    height: 44px;
   }
 }
