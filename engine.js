@@ -271,6 +271,94 @@ window.FinanceEngine = (() => {
     };
   }
 
+  /**
+   * Evalúa un pedido recibido por Rappi o DiDi Food con uno o varios platos.
+   * Devuelve desglose financiero completo, utilidad neta ($ y %) y estado del semáforo.
+   */
+  function analyzeOrder(order, state) {
+    const channel = (state.channels || []).find((c) => c.id === order.channelId) || state.channels[1] || state.channels[0];
+    const dishMap = {};
+    for (const d of state.dishes || []) dishMap[d.id] = d;
+
+    let catalogRevenue = 0;
+    let ingredientCost = 0;
+    let packagingCost = 0;
+    let mainDishCount = 0;
+    const resolvedItems = [];
+
+    for (const line of order.items || []) {
+      const dish = dishMap[line.dishId];
+      const qty = Math.max(1, Number(line.qty) || 1);
+      if (!dish) continue;
+      const unitPrice = Number(dish.prices?.[channel.id] ?? 0);
+      const unitIng = getDishIngredientCost(dish, state);
+      const unitPack = channel.usesPackaging ? (Number(dish.packagingCost) || 0) : 0;
+
+      catalogRevenue += unitPrice * qty;
+      ingredientCost += unitIng * qty;
+      packagingCost += unitPack * qty;
+      if (dish.category !== "Bebidas") mainDishCount += qty;
+      resolvedItems.push({ dish, qty, unitPrice });
+    }
+
+    const revenue = order.customTotal !== undefined ? Number(order.customTotal) : catalogRevenue;
+    const rates = getChannelEffectiveRates(channel);
+    const baseCommissionAmt = revenue * rates.baseRate;
+    const ivaCommissionAmt = revenue * rates.ivaOnCommissionRate;
+    const hiddenFeesAmt = revenue * (rates.gatewayRate + rates.adsRate) + rates.fixedOrderFee;
+    const totalChannelFee = baseCommissionAmt + ivaCommissionAmt + hiddenFeesAmt;
+
+    const fixedPerDish = getFixedCostPerDish(state);
+    const fixedCostAllocation = fixedPerDish * Math.max(1, mainDishCount);
+    const activeFixedCost = state.includeFixedCosts ? fixedCostAllocation : 0;
+
+    const grossProfit = revenue - ingredientCost - packagingCost - totalChannelFee;
+    const grossMarginPct = revenue > 0 ? (grossProfit / revenue) * 100 : -100;
+    const netProfit = grossProfit - fixedCostAllocation;
+    const netMarginPct = revenue > 0 ? (netProfit / revenue) * 100 : -100;
+
+    const activeProfit = state.includeFixedCosts ? netProfit : grossProfit;
+    const activeMarginPct = state.includeFixedCosts ? netMarginPct : grossMarginPct;
+    const targetPct = Number(state.desiredMarginPct) || 20;
+
+    let status = "green";
+    let label = "VERDE";
+    let badgeClass = "sem-green";
+    if (activeProfit <= 0 || activeMarginPct <= 5) {
+      status = "red";
+      label = "ROJO";
+      badgeClass = "sem-red";
+    } else if (activeMarginPct < targetPct) {
+      status = "yellow";
+      label = "AMARILLO";
+      badgeClass = "sem-yellow";
+    }
+
+    return {
+      order,
+      channel,
+      resolvedItems,
+      revenue,
+      ingredientCost,
+      packagingCost,
+      baseCommissionAmt,
+      ivaCommissionAmt,
+      hiddenFeesAmt,
+      totalChannelFee,
+      fixedCostAllocation,
+      activeFixedCost,
+      grossProfit,
+      grossMarginPct,
+      netProfit,
+      netMarginPct,
+      activeProfit,
+      activeMarginPct,
+      status,
+      label,
+      badgeClass
+    };
+  }
+
   return {
     formatCOP,
     formatPct,
@@ -281,6 +369,7 @@ window.FinanceEngine = (() => {
     getDishIngredientCost,
     getChannelEffectiveRates,
     analyzeDishOnChannel,
-    analyzeCombo
+    analyzeCombo,
+    analyzeOrder
   };
 })();

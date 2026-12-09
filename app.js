@@ -8,6 +8,10 @@
   let selectedAppChannelId = "rappi";
   let selectedManageDishId = state.dishes[0]?.id || "";
   let volumeSimOrders = 200;
+  let selectedOrderBucket = "actual";
+  let selectedOrderPlatform = "all";
+  let selectedOrderId = state.appOrders?.[0]?.id || "";
+  let selectedSiigoFilter = "all";
 
   function deepClone(obj) {
     return JSON.parse(JSON.stringify(obj));
@@ -19,6 +23,10 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.dishes) && Array.isArray(parsed.channels)) {
+          const defaults = deepClone(window.DEFAULT_DATA);
+          if (!parsed.platformConnections) parsed.platformConnections = defaults.platformConnections;
+          if (!Array.isArray(parsed.appOrders)) parsed.appOrders = defaults.appOrders;
+          if (!parsed.siigoConfig) parsed.siigoConfig = defaults.siigoConfig;
           return parsed;
         }
       }
@@ -72,7 +80,9 @@
       canales: ["Canales, Comisiones y Costos Ocultos", "Configura comisiones, IVA (19%), datáfono, pauta y promociones."],
       compras: ["Compras, Precios y Proveedores", "Actualiza el precio de un insumo aquí y se recalcula toda la carta automáticamente."],
       combos: ["Estrategia de Combos Rentables", "Agrupa platos y bebidas de bajo costo para diluir empaque y comisión en Apps."],
-      competencia: ["Reseña de Precios y Competidores", "Compara tus precios en Salón y Apps frente a restaurantes similares en Medellín."]
+      competencia: ["Reseña de Precios y Competidores", "Compara tus precios en Salón y Apps frente a restaurantes similares en Medellín."],
+      integraciones: ["Pedidos en Vivo — Rappi y DiDi Food", "Enlace visual con tus apps de domicilio y rentabilidad neta real ($ COP y %) por cada pedido."],
+      siigo: ["Conexión Contable — Siigo Nube", "Simulación de enlace con Siigo para facturación electrónica DIAN y carga de notas débito, crédito y gastos."]
     };
 
     const [title, sub] = viewMeta[currentView] || viewMeta.semaforo;
@@ -91,6 +101,8 @@
     else if (currentView === "compras") renderComprasView(container);
     else if (currentView === "combos") renderCombosView(container);
     else if (currentView === "competencia") renderCompetenciaView(container);
+    else if (currentView === "integraciones") renderIntegracionesView(container);
+    else if (currentView === "siigo") renderSiigoView(container);
   }
 
   /* =========================================================
@@ -1169,6 +1181,537 @@
   }
 
   /* =========================================================
+     7B. PEDIDOS EN VIVO — RAPPI Y DIDI FOOD (Simulación Visual)
+     ========================================================= */
+  function renderIntegracionesView(container) {
+    const connections = state.platformConnections || {};
+    const platformKeys = ["rappi", "didi"];
+    const allOrders = state.appOrders || [];
+
+    const filteredByPlatform = allOrders.filter(
+      (o) => selectedOrderPlatform === "all" || o.channelId === selectedOrderPlatform
+    );
+    const bucketCounts = {
+      actual: filteredByPlatform.filter((o) => o.bucket === "actual").length,
+      reciente: filteredByPlatform.filter((o) => o.bucket === "reciente").length,
+      antiguo: filteredByPlatform.filter((o) => o.bucket === "antiguo").length
+    };
+    const visibleOrders = filteredByPlatform.filter((o) => o.bucket === selectedOrderBucket);
+    const analyzedOrders = visibleOrders.map((o) => E.analyzeOrder(o, state));
+
+    if (!analyzedOrders.some((a) => a.order.id === selectedOrderId)) {
+      selectedOrderId = analyzedOrders[0]?.order.id || "";
+    }
+    const activeOrderAnalysis = analyzedOrders.find((a) => a.order.id === selectedOrderId) || null;
+
+    const totalRevenue = analyzedOrders.reduce((s, a) => s + a.revenue, 0);
+    const totalNetProfit = analyzedOrders.reduce((s, a) => s + a.activeProfit, 0);
+    const avgNetMarginPct = totalRevenue > 0 ? (totalNetProfit / totalRevenue) * 100 : 0;
+
+    container.innerHTML = `
+      <div class="grid-2">
+        ${platformKeys.map((key) => {
+          const conn = connections[key] || { channelId: key, name: key.toUpperCase(), connected: true, storeCode: "-", lastSync: "Ahora", modeLabel: "Enlace visual" };
+          const ch = state.channels.find((c) => c.id === key);
+          const rates = ch ? E.getChannelEffectiveRates(ch) : { totalPct: 0 };
+          const isOnline = Boolean(conn.connected);
+          return `
+            <div class="card platform-card ${key === "rappi" ? "accent-rappi" : "accent-didi"}">
+              <div class="card-header" style="margin-bottom:10px;">
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <h3 class="card-title">${esc(conn.name)}</h3>
+                    <span class="conn-pill ${isOnline ? "conn-on" : "conn-off"}">
+                      <span class="conn-dot"></span>
+                      ${isOnline ? "Enlazado y conectado" : "Enlace pausado"}
+                    </span>
+                  </div>
+                  <p class="card-sub">${esc(conn.modeLabel)} • Tienda <strong>${esc(conn.storeCode)}</strong></p>
+                </div>
+                <label class="toggle-pill" title="Simular conexión activa con ${esc(conn.name)}">
+                  <input type="checkbox" class="toggle-platform-conn" data-key="${key}" ${isOnline ? "checked" : ""} />
+                  <span>${isOnline ? "Activo" : "Pausado"}</span>
+                </label>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:0.82rem;color:var(--text-muted);margin-bottom:12px;">
+                <span>Última sincronización: <strong>${esc(conn.lastSync)}</strong></span>
+                <span>Comisión + IVA canal: <strong>${E.formatPct(rates.totalPct, 2)}</strong></span>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn-secondary btn-sm btn-sync-platform" data-key="${key}">↻ Sincronizar pedidos</button>
+                <button class="btn-primary btn-sm btn-sim-order" data-key="${key}">+ Simular pedido entrante</button>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+
+      <section class="grid-4">
+        <div class="kpi-box">
+          <span class="kpi-label">Pedidos en esta vista</span>
+          <div class="kpi-value tabular">${analyzedOrders.length}</div>
+          <span class="kpi-foot">${selectedOrderPlatform === "all" ? "Rappi + DiDi Food" : (selectedOrderPlatform === "rappi" ? "Solo Rappi" : "Solo DiDi Food")}</span>
+        </div>
+        <div class="kpi-box">
+          <span class="kpi-label">Total vendido en Apps</span>
+          <div class="kpi-value tabular">${E.formatCOP(totalRevenue)}</div>
+          <span class="kpi-foot">Precio pagado por clientes</span>
+        </div>
+        <div class="kpi-box">
+          <span class="kpi-label">Rentabilidad neta ($)</span>
+          <div class="kpi-value tabular" style="color:${totalNetProfit >= 0 ? "var(--green)" : "var(--red)"};">${E.formatCOP(totalNetProfit)}</div>
+          <span class="kpi-foot">${state.includeFixedCosts ? "Incluye gastos fijos prorrateados" : "Margen bruto sin gastos fijos"}</span>
+        </div>
+        <div class="kpi-box">
+          <span class="kpi-label">Rentabilidad neta (%)</span>
+          <div class="kpi-value tabular" style="color:${avgNetMarginPct >= state.desiredMarginPct ? "var(--green)" : (avgNetMarginPct > 5 ? "var(--yellow)" : "var(--red)")};">${E.formatPct(avgNetMarginPct)}</div>
+          <span class="kpi-foot">Meta deseada: ${state.desiredMarginPct}%</span>
+        </div>
+      </section>
+
+      <div class="dish-toolbar">
+        <div class="tab-bar" role="tablist" aria-label="Estado temporal de pedidos">
+          <button class="tab-btn ${selectedOrderBucket === "actual" ? "active" : ""}" data-bucket="actual">🟢 Pedidos actuales (${bucketCounts.actual})</button>
+          <button class="tab-btn ${selectedOrderBucket === "reciente" ? "active" : ""}" data-bucket="reciente">🕒 Pedidos recientes (${bucketCounts.reciente})</button>
+          <button class="tab-btn ${selectedOrderBucket === "antiguo" ? "active" : ""}" data-bucket="antiguo">🗂️ Pedidos antiguos (${bucketCounts.antiguo})</button>
+        </div>
+        <div class="dish-selector-group">
+          <label for="sel-order-platform" style="font-size:0.85rem;font-weight:600;">Plataforma:</label>
+          <select id="sel-order-platform" class="input-clean">
+            <option value="all" ${selectedOrderPlatform === "all" ? "selected" : ""}>Todas (Rappi + DiDi)</option>
+            <option value="rappi" ${selectedOrderPlatform === "rappi" ? "selected" : ""}>Rappi</option>
+            <option value="didi" ${selectedOrderPlatform === "didi" ? "selected" : ""}>DiDi Food</option>
+          </select>
+        </div>
+      </div>
+
+      <section class="grid-2" style="grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start;">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">📋 Lista interactiva de pedidos</h3>
+              <p class="card-sub">Haz clic en cualquier pedido para ver cuánto te quedó neto en dinero y porcentaje.</p>
+            </div>
+          </div>
+          ${analyzedOrders.length === 0 ? `
+            <p class="card-sub">No hay pedidos en esta categoría para la plataforma seleccionada.</p>
+          ` : `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Pedido</th>
+                    <th>Plataforma</th>
+                    <th>Productos</th>
+                    <th>Venta</th>
+                    <th>Rentabilidad ($)</th>
+                    <th>Rentabilidad (%)</th>
+                    <th>Semáforo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${analyzedOrders.map((a) => {
+                    const isSel = a.order.id === selectedOrderId;
+                    const itemsText = a.resolvedItems.map((it) => `${it.qty}x ${it.dish.name}`).join(", ");
+                    return `
+                      <tr class="order-row ${isSel ? "selected-row" : ""}" data-order-id="${esc(a.order.id)}">
+                        <td>
+                          <strong>#${esc(a.order.id)}</strong>
+                          <div style="font-size:0.74rem;color:var(--text-soft);">${esc(a.order.statusLabel)} • ${esc(a.order.timestamp)}</div>
+                        </td>
+                        <td>
+                          <span class="app-tag ${a.channel.id === "rappi" ? "tag-rappi" : "tag-didi"}">${esc(a.channel.shortName)}</span>
+                        </td>
+                        <td style="max-width:210px;font-size:0.82rem;">${esc(itemsText)}</td>
+                        <td class="tabular">${E.formatCOP(a.revenue)}</td>
+                        <td class="tabular" style="font-weight:700;color:${a.activeProfit >= 0 ? "var(--green)" : "var(--red)"};">${E.formatCOP(a.activeProfit)}</td>
+                        <td class="tabular" style="font-weight:700;">${E.formatPct(a.activeMarginPct)}</td>
+                        <td><span class="sem-badge ${a.badgeClass}">${a.label}</span></td>
+                      </tr>
+                    `;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          `}
+        </div>
+
+        <div class="card">
+          ${activeOrderAnalysis ? `
+            <div class="card-header" style="margin-bottom:10px;">
+              <div>
+                <h3 class="card-title">Detalle Pedido #${esc(activeOrderAnalysis.order.id)}</h3>
+                <p class="card-sub">${esc(activeOrderAnalysis.channel.name)} • ${esc(activeOrderAnalysis.order.customerAlias)} • ${esc(activeOrderAnalysis.order.timestamp)}</p>
+              </div>
+              <span class="sem-badge ${activeOrderAnalysis.badgeClass}">${activeOrderAnalysis.label}</span>
+            </div>
+            <div class="breakdown-list">
+              <div class="breakdown-row">
+                <span>Venta cobrada en ${esc(activeOrderAnalysis.channel.shortName)}</span>
+                <strong class="amt">${E.formatCOP(activeOrderAnalysis.revenue)}</strong>
+              </div>
+              <div class="breakdown-row minus">
+                <span>- Costo de ingredientes</span>
+                <span class="amt">-${E.formatCOP(activeOrderAnalysis.ingredientCost)}</span>
+              </div>
+              <div class="breakdown-row minus">
+                <span>- Empaque del pedido</span>
+                <span class="amt">-${E.formatCOP(activeOrderAnalysis.packagingCost)}</span>
+              </div>
+              <div class="breakdown-row minus">
+                <span>- Comisión + IVA + cargos app</span>
+                <span class="amt">-${E.formatCOP(activeOrderAnalysis.totalChannelFee)}</span>
+              </div>
+              ${state.includeFixedCosts ? `
+                <div class="breakdown-row minus">
+                  <span>- Gastos fijos prorrateados</span>
+                  <span class="amt">-${E.formatCOP(activeOrderAnalysis.fixedCostAllocation)}</span>
+                </div>
+              ` : ""}
+              <div class="breakdown-row divider sub-net">
+                <span>Rentabilidad neta del pedido</span>
+                <span class="amt" style="color:${activeOrderAnalysis.activeProfit >= 0 ? "var(--green)" : "var(--red)"};">
+                  ${E.formatCOP(activeOrderAnalysis.activeProfit)} (${E.formatPct(activeOrderAnalysis.activeMarginPct)})
+                </span>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;">
+              <span class="card-sub">Estado: <strong>${esc(activeOrderAnalysis.order.statusLabel)}</strong></span>
+              ${activeOrderAnalysis.order.bucket === "actual" ? `
+                <button class="btn-primary btn-sm" id="btn-mark-order-delivered" data-order-id="${esc(activeOrderAnalysis.order.id)}">✓ Marcar entregado (mover a Recientes)</button>
+              ` : ""}
+            </div>
+          ` : `
+            <p class="card-sub">Selecciona un pedido de la lista para ver el desglose de rentabilidad neta.</p>
+          `}
+        </div>
+      </section>
+    `;
+
+    container.querySelectorAll(".toggle-platform-conn").forEach((chk) => {
+      chk.addEventListener("change", (e) => {
+        const key = e.target.dataset.key;
+        state.platformConnections[key].connected = e.target.checked;
+        state.platformConnections[key].lastSync = "Ahora mismo";
+        saveState();
+        showToast(`${state.platformConnections[key].name}: enlace ${e.target.checked ? "activado" : "pausado"}.`);
+        render();
+      });
+    });
+
+    container.querySelectorAll(".btn-sync-platform").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        const key = e.target.dataset.key;
+        state.platformConnections[key].lastSync = "Justo ahora";
+        saveState();
+        showToast(`Pedidos sincronizados visualmente con ${state.platformConnections[key].name}.`);
+        render();
+      });
+    });
+
+    container.querySelectorAll(".btn-sim-order").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        const key = e.target.dataset.key;
+        const dish1 = state.dishes[Math.floor(Math.random() * state.dishes.length)] || state.dishes[0];
+        const drink = state.dishes.find((d) => d.category === "Bebidas");
+        const items = [{ dishId: dish1.id, qty: 1 }];
+        if (drink && dish1.id !== drink.id) items.push({ dishId: drink.id, qty: 1 });
+        const prefix = key === "rappi" ? "RP" : "DD";
+        const newId = `${prefix}-${Math.floor(9500 + Math.random() * 490)}`;
+        state.appOrders.unshift({
+          id: newId,
+          channelId: key,
+          bucket: "actual",
+          statusLabel: "Nuevo pedido",
+          customerAlias: "Cliente App",
+          timestamp: "Justo ahora",
+          items
+        });
+        state.platformConnections[key].lastSync = "Justo ahora";
+        selectedOrderBucket = "actual";
+        selectedOrderId = newId;
+        saveState();
+        showToast(`Nuevo pedido #${newId} recibido desde ${state.platformConnections[key].name}.`);
+        render();
+      });
+    });
+
+    container.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        selectedOrderBucket = e.currentTarget.dataset.bucket;
+        render();
+      });
+    });
+
+    document.getElementById("sel-order-platform").addEventListener("change", (e) => {
+      selectedOrderPlatform = e.target.value;
+      render();
+    });
+
+    container.querySelectorAll(".order-row").forEach((row) => {
+      row.addEventListener("click", (e) => {
+        selectedOrderId = e.currentTarget.dataset.orderId;
+        render();
+      });
+    });
+
+    const deliverBtn = document.getElementById("btn-mark-order-delivered");
+    if (deliverBtn) {
+      deliverBtn.addEventListener("click", (e) => {
+        const ord = state.appOrders.find((o) => o.id === e.target.dataset.orderId);
+        if (ord) {
+          ord.bucket = "reciente";
+          ord.statusLabel = "Entregado";
+          selectedOrderBucket = "reciente";
+          selectedOrderId = ord.id;
+          saveState();
+          showToast(`Pedido #${ord.id} movido a Pedidos recientes.`);
+          render();
+        }
+      });
+    }
+  }
+
+  /* =========================================================
+     7C. CONEXIÓN SIIGO — FACTURACIÓN ELECTRÓNICA, NOTAS Y GASTOS
+     ========================================================= */
+  function renderSiigoView(container) {
+    const siigo = state.siigoConfig;
+    const docs = siigo.documents || [];
+    const filteredDocs = docs.filter((d) => selectedSiigoFilter === "all" || d.docType === selectedSiigoFilter);
+
+    const totalBilled = docs.filter((d) => d.docType === "factura").reduce((s, d) => s + (Number(d.amount) || 0), 0);
+    const totalNotesExpenses = docs.filter((d) => d.docType !== "factura").reduce((s, d) => s + (Number(d.amount) || 0), 0);
+
+    container.innerHTML = `
+      <div class="dish-toolbar">
+        <div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <strong style="font-size:1.05rem;">${esc(siigo.companyName)}</strong>
+            <span class="conn-pill conn-on"><span class="conn-dot"></span> Conectado a Siigo Nube</span>
+          </div>
+          <p class="card-sub">NIT ${esc(siigo.companyNit)} • ${esc(siigo.accountEmail)} • ${esc(siigo.environment)}</p>
+        </div>
+        <button class="btn-secondary btn-sm" id="btn-siigo-test">↻ Probar enlace con Siigo</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="card platform-card accent-siigo">
+          <div class="card-header" style="margin-bottom:10px;">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <h3 class="card-title">1. Facturación Electrónica (DIAN)</h3>
+                <span class="conn-pill ${siigo.einvoice.connected ? "conn-on" : "conn-off"}">
+                  <span class="conn-dot"></span>${siigo.einvoice.connected ? "Conectada" : "Pausada"}
+                </span>
+              </div>
+              <p class="card-sub">${esc(siigo.einvoice.resolution)} • Prefijo <strong>${esc(siigo.einvoice.prefix)}</strong></p>
+            </div>
+            <label class="toggle-pill">
+              <input type="checkbox" id="chk-siigo-einvoice" ${siigo.einvoice.connected ? "checked" : ""} />
+              <span>${siigo.einvoice.connected ? "Activa" : "Pausada"}</span>
+            </label>
+          </div>
+          <div class="breakdown-list" style="margin-bottom:12px;">
+            <div class="breakdown-row">
+              <span>Próximo consecutivo DIAN</span>
+              <strong class="tabular">${esc(siigo.einvoice.prefix)}-${siigo.einvoice.nextNumber}</strong>
+            </div>
+            <div class="breakdown-row">
+              <span>Facturas emitidas hoy</span>
+              <strong class="tabular">${siigo.einvoice.sentToday} documentos (${E.formatCOP(totalBilled)})</strong>
+            </div>
+            <div class="breakdown-row">
+              <span>Última sincronización</span>
+              <span>${esc(siigo.einvoice.lastSync)}</span>
+            </div>
+          </div>
+          <label class="toggle-pill" style="margin-bottom:12px;width:fit-content;">
+            <input type="checkbox" id="chk-siigo-auto-apps" ${siigo.einvoice.autoEmitApps ? "checked" : ""} />
+            <span>Emitir factura electrónica al cerrar pedido de Rappi/DiDi</span>
+          </label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn-primary btn-sm" id="btn-emit-einvoice">⚡ Emitir factura electrónica de prueba</button>
+          </div>
+        </div>
+
+        <div class="card platform-card accent-siigo-notes">
+          <div class="card-header" style="margin-bottom:10px;">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <h3 class="card-title">2. Notas Débito, Crédito y Gastos</h3>
+                <span class="conn-pill ${siigo.notesExpenses.connected ? "conn-on" : "conn-off"}">
+                  <span class="conn-dot"></span>${siigo.notesExpenses.connected ? "Conectada" : "Pausada"}
+                </span>
+              </div>
+              <p class="card-sub">Centro de costos: <strong>${esc(siigo.notesExpenses.costCenter)}</strong></p>
+            </div>
+            <label class="toggle-pill">
+              <input type="checkbox" id="chk-siigo-notes" ${siigo.notesExpenses.connected ? "checked" : ""} />
+              <span>${siigo.notesExpenses.connected ? "Activa" : "Pausada"}</span>
+            </label>
+          </div>
+          <div class="breakdown-list" style="margin-bottom:12px;">
+            <div class="breakdown-row">
+              <span>Documentos contables subidos este mes</span>
+              <strong class="tabular">${siigo.notesExpenses.uploadedThisMonth} soportes (${E.formatCOP(totalNotesExpenses)})</strong>
+            </div>
+            <div class="breakdown-row">
+              <span>Última carga automática</span>
+              <span>${esc(siigo.notesExpenses.lastSync)}</span>
+            </div>
+          </div>
+          <div class="siigo-form-grid">
+            <select id="sel-siigo-doc-type" class="input-sm">
+              <option value="nota_credito">Nota Crédito (NC)</option>
+              <option value="nota_debito">Nota Débito (ND)</option>
+              <option value="gasto">Gasto / Compra (DS)</option>
+            </select>
+            <input type="text" id="inp-siigo-party" class="input-sm" placeholder="Tercero / Proveedor" value="Carnes Antioquia S.A." />
+            <input type="text" id="inp-siigo-concept" class="input-sm" placeholder="Concepto" value="Ajuste compra insumos cocina" />
+            <input type="number" id="inp-siigo-amount" class="input-sm tabular" min="1000" step="1000" value="185000" />
+          </div>
+          <button class="btn-primary btn-sm" id="btn-upload-siigo-doc" style="margin-top:10px;">📤 Subir documento a Siigo</button>
+        </div>
+      </div>
+
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">📑 Historial de documentos enlazados con Siigo</h3>
+            <p class="card-sub">Facturas electrónicas DIAN, notas crédito, notas débito y gastos sincronizados.</p>
+          </div>
+          <select id="sel-siigo-filter" class="input-clean">
+            <option value="all" ${selectedSiigoFilter === "all" ? "selected" : ""}>Todos los documentos</option>
+            <option value="factura" ${selectedSiigoFilter === "factura" ? "selected" : ""}>Facturas Electrónicas</option>
+            <option value="nota_credito" ${selectedSiigoFilter === "nota_credito" ? "selected" : ""}>Notas Crédito</option>
+            <option value="nota_debito" ${selectedSiigoFilter === "nota_debito" ? "selected" : ""}>Notas Débito</option>
+            <option value="gasto" ${selectedSiigoFilter === "gasto" ? "selected" : ""}>Gastos / Compras</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Consecutivo</th>
+                <th>Tipo</th>
+                <th>Tercero / NIT</th>
+                <th>Concepto</th>
+                <th>Valor</th>
+                <th>Estado DIAN / Siigo</th>
+                <th>Fecha</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filteredDocs.map((d) => {
+                const badgeCls = d.docType === "factura" ? "sem-green" : (d.docType === "gasto" ? "sem-yellow" : "sem-blue");
+                return `
+                  <tr>
+                    <td><strong>${esc(d.id)}</strong></td>
+                    <td><span class="sem-badge ${badgeCls}">${esc(d.typeLabel)}</span></td>
+                    <td>
+                      <div>${esc(d.party)}</div>
+                      <div style="font-size:0.74rem;color:var(--text-soft);">NIT ${esc(d.nit)}</div>
+                    </td>
+                    <td>${esc(d.concept)}</td>
+                    <td class="tabular"><strong>${E.formatCOP(d.amount)}</strong></td>
+                    <td><span class="conn-pill conn-on"><span class="conn-dot"></span>${esc(d.status)}</span></td>
+                    <td style="font-size:0.82rem;color:var(--text-muted);">${esc(d.timestamp)}</td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    `;
+
+    document.getElementById("btn-siigo-test").addEventListener("click", () => {
+      siigo.einvoice.lastSync = "Justo ahora";
+      siigo.notesExpenses.lastSync = "Justo ahora";
+      saveState();
+      showToast("Enlace con Siigo Nube y validación DIAN verificados (simulación).");
+      render();
+    });
+
+    document.getElementById("chk-siigo-einvoice").addEventListener("change", (e) => {
+      siigo.einvoice.connected = e.target.checked;
+      saveState();
+      render();
+    });
+
+    document.getElementById("chk-siigo-auto-apps").addEventListener("change", (e) => {
+      siigo.einvoice.autoEmitApps = e.target.checked;
+      saveState();
+      showToast(e.target.checked ? "Emisión automática desde Apps activada." : "Emisión automática pausada.");
+    });
+
+    document.getElementById("chk-siigo-notes").addEventListener("change", (e) => {
+      siigo.notesExpenses.connected = e.target.checked;
+      saveState();
+      render();
+    });
+
+    document.getElementById("btn-emit-einvoice").addEventListener("click", () => {
+      const sampleOrder = (state.appOrders || [])[0];
+      const orderEval = sampleOrder ? E.analyzeOrder(sampleOrder, state) : null;
+      const num = siigo.einvoice.nextNumber;
+      siigo.einvoice.nextNumber += 1;
+      siigo.einvoice.sentToday += 1;
+      siigo.einvoice.lastSync = "Justo ahora";
+      siigo.documents.unshift({
+        id: `${siigo.einvoice.prefix}-${num}`,
+        docType: "factura",
+        typeLabel: "Factura Electrónica",
+        party: orderEval ? `Consumidor Final (${orderEval.channel.shortName} #${orderEval.order.id})` : "Consumidor Final",
+        nit: "222222222222",
+        concept: orderEval ? orderEval.resolvedItems.map((i) => `${i.qty}x ${i.dish.name}`).join(", ") : "Venta menú restaurante",
+        amount: orderEval ? orderEval.revenue : 35000,
+        status: "Aceptada DIAN",
+        timestamp: "Justo ahora"
+      });
+      saveState();
+      showToast(`Factura electrónica ${siigo.einvoice.prefix}-${num} emitida y aceptada (simulación).`);
+      render();
+    });
+
+    document.getElementById("btn-upload-siigo-doc").addEventListener("click", () => {
+      const docType = document.getElementById("sel-siigo-doc-type").value;
+      const party = document.getElementById("inp-siigo-party").value.trim() || "Proveedor General";
+      const concept = document.getElementById("inp-siigo-concept").value.trim() || "Registro contable";
+      const amount = Math.max(0, Number(document.getElementById("inp-siigo-amount").value) || 0);
+      const metaMap = {
+        nota_credito: { prefix: "NC", label: "Nota Crédito", status: "Sincronizada Siigo" },
+        nota_debito: { prefix: "ND", label: "Nota Débito", status: "Sincronizada Siigo" },
+        gasto: { prefix: "DS", label: "Gasto / Compra", status: "Contabilizado Siigo" }
+      };
+      const meta = metaMap[docType] || metaMap.gasto;
+      const docId = `${meta.prefix}-${Math.floor(300 + Math.random() * 699)}`;
+      siigo.notesExpenses.uploadedThisMonth += 1;
+      siigo.notesExpenses.lastSync = "Justo ahora";
+      siigo.documents.unshift({
+        id: docId,
+        docType,
+        typeLabel: meta.label,
+        party,
+        nit: "900.123.456-7",
+        concept,
+        amount,
+        status: meta.status,
+        timestamp: "Justo ahora"
+      });
+      saveState();
+      showToast(`${meta.label} ${docId} subida a Siigo (simulación).`);
+      render();
+    });
+
+    document.getElementById("sel-siigo-filter").addEventListener("change", (e) => {
+      selectedSiigoFilter = e.target.value;
+      render();
+    });
+  }
+
+  /* =========================================================
      8. ESCÁNER DE FACTURAS IA (Modal del Boceto)
      ========================================================= */
   function openAiModal() {
@@ -1281,6 +1824,10 @@
     selectedDishId = state.dishes[0]?.id || "";
     selectedManageDishId = state.dishes[0]?.id || "";
     selectedAppChannelId = "rappi";
+    selectedOrderBucket = "actual";
+    selectedOrderPlatform = "all";
+    selectedOrderId = state.appOrders?.[0]?.id || "";
+    selectedSiigoFilter = "all";
     saveState();
     showToast("Datos demo restaurados.");
     render();

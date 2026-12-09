@@ -231,5 +231,234 @@ window.DEFAULT_DATA = {
         { ingredientId: "ing-limon-panela", name: "Limón tahití + Panela + Hielo", oldCost: 850, newCost: 780 }
       ]
     }
-  ]
+  ],
+
+  platformConnections: {
+    rappi: {
+      channelId: "rappi",
+      name: "Rappi",
+      connected: true,
+      storeCode: "RP-MDE-4091",
+      lastSync: "Hace 1 min",
+      modeLabel: "Webhook Partner API (Enlace en vivo)"
+    },
+    didi: {
+      channelId: "didi",
+      name: "DiDi Food",
+      connected: true,
+      storeCode: "DD-MDE-8832",
+      lastSync: "Hace 2 min",
+      modeLabel: "Conector DiDi Open API (Enlace en vivo)"
+    }
+  },
+
+  appOrders: [
+    {
+      id: "RP-9485",
+      channelId: "rappi",
+      bucket: "actual",
+      statusLabel: "En preparación",
+      customerAlias: "Camila R.",
+      timestamp: "Hoy, 10:44 a. m.",
+      items: [
+        { dishId: "dish-ajiaco", qty: 1 },
+        { dishId: "dish-limonada", qty: 1 }
+      ]
+    },
+    {
+      id: "DD-3105",
+      channelId: "didi",
+      bucket: "actual",
+      statusLabel: "En camino",
+      customerAlias: "Mateo G.",
+      timestamp: "Hoy, 10:38 a. m.",
+      items: [
+        { dishId: "dish-bandeja", qty: 1 }
+      ]
+    },
+    {
+      id: "RP-9482",
+      channelId: "rappi",
+      bucket: "actual",
+      statusLabel: "Esperando repartidor",
+      customerAlias: "Valentina M.",
+      timestamp: "Hoy, 10:29 a. m.",
+      items: [
+        { dishId: "dish-burger", qty: 2 },
+        { dishId: "dish-limonada", qty: 2 }
+      ]
+    },
+    {
+      id: "DD-3098",
+      channelId: "didi",
+      bucket: "reciente",
+      statusLabel: "Entregado",
+      customerAlias: "Sebastián T.",
+      timestamp: "Hoy, 9:45 a. m.",
+      items: [
+        { dishId: "dish-bandeja", qty: 2 },
+        { dishId: "dish-limonada", qty: 2 }
+      ]
+    },
+    {
+      id: "RP-9460",
+      channelId: "rappi",
+      bucket: "reciente",
+      statusLabel: "Entregado",
+      customerAlias: "Laura P.",
+      timestamp: "Ayer, 7:55 p. m.",
+      items: [
+        { dishId: "dish-burger", qty: 1 }
+      ]
+    },
+    {
+      id: "RP-9441",
+      channelId: "rappi",
+      bucket: "reciente",
+      statusLabel: "Entregado",
+      customerAlias: "Andrés V.",
+      timestamp: "Ayer, 1:20 p. m.",
+      items: [
+        { dishId: "dish-ajiaco", qty: 2 }
+      ]
+    },
+    {
+      id: "DD-3074",
+      channelId: "didi",
+      bucket: "reciente",
+      statusLabel: "Entregado",
+      customerAlias: "Juliana C.",
+      timestamp: "Hace 2 días, 12:15 p. m.",
+      items: [
+        { dishId: "dish-bandeja", qty: 1 },
+        { dishId: "dish-limonada", qty: 1 }
+      ]
+    },
+    {
+      id: "RP-8910",
+      channelId: "rappi",
+      bucket: "antiguo",
+      statusLabel: "Entregado",
+      customerAlias: "Daniel O.",
+      timestamp: "28 Nov 2026, 1:10 p. m.",
+      items: [
+        { dishId: "dish-bandeja", qty: 3 }
+      ]
+    },
+    {
+      id: "DD-2754",
+      channelId: "didi",
+      bucket: "antiguo",
+      statusLabel: "Entregado",
+      customerAlias: "Manuela S.",
+      timestamp: "24 Nov 2026, 8:05 p. m.",
+      items: [
+        { dishId: "dish-burger", qty: 2 },
+        { dishId: "dish-limonada", qty: 2 }
+      ]
+    },
+    {
+      id: "RP-8622",
+      channelId: "rappi",
+      bucket: "antiguo",
+      statusLabel: "Entregado",
+      customerAlias: "Felipe H.",
+      timestamp: "18 Nov 2026, 12:50 p. m.",
+      items: [
+        { dishId: "dish-bandeja", qty: 1 }
+      ]
+    }
+  ],
+
+  siigoConfig: {
+    companyName: "Sazón Paisa S.A.S.",
+    companyNit: "901.482.310-4",
+    accountEmail: "contabilidad@sazonpaisa.co",
+    environment: "Siigo Nube • Facturación & Contabilidad",
+    einvoice: {
+      connected: true,
+      resolution: "DIAN Res. 18764059128340",
+      prefix: "FE",
+      nextNumber: 1482,
+      autoEmitApps: true,
+      lastSync: "Hace 2 min",
+      sentToday: 18
+    },
+    notesExpenses: {
+      connected: true,
+      costCenter: "Sede Laureles — Cocina y Apps",
+      autoSyncPurchases: true,
+      autoCreditNotes: true,
+      lastSync: "Hace 4 min",
+      uploadedThisMonth: 24
+    },
+    documents: [
+      {
+        id: "FE-1481",
+        docType: "factura",
+        typeLabel: "Factura Electrónica",
+        party: "Consumidor Final (Rappi #RP-9482)",
+        nit: "222222222222",
+        concept: "2x Hamburguesa Artesanal + 2x Limonada",
+        amount: 73000,
+        status: "Aceptada DIAN",
+        timestamp: "Hoy, 10:31 a. m."
+      },
+      {
+        id: "FE-1480",
+        docType: "factura",
+        typeLabel: "Factura Electrónica",
+        party: "Consumidor Final (DiDi #DD-3098)",
+        nit: "222222222222",
+        concept: "2x Bandeja Paisa + 2x Limonada",
+        amount: 76000,
+        status: "Aceptada DIAN",
+        timestamp: "Hoy, 9:46 a. m."
+      },
+      {
+        id: "NC-204",
+        docType: "nota_credito",
+        typeLabel: "Nota Crédito",
+        party: "Rappi S.A.S. (Ajuste #RP-9439)",
+        nit: "900.843.898-9",
+        concept: "Anulación parcial ítem faltante",
+        amount: 8500,
+        status: "Sincronizada Siigo",
+        timestamp: "Ayer, 8:15 p. m."
+      },
+      {
+        id: "ND-089",
+        docType: "nota_debito",
+        typeLabel: "Nota Débito",
+        party: "Carnes Antioquia S.A.",
+        nit: "811.024.519-2",
+        concept: "Ajuste diferencia peso lote #FE-4821",
+        amount: 48000,
+        status: "Sincronizada Siigo",
+        timestamp: "Ayer, 4:10 p. m."
+      },
+      {
+        id: "DS-512",
+        docType: "gasto",
+        typeLabel: "Gasto / Compra",
+        party: "Plaza Minorista - Granos El Paisa",
+        nit: "890.903.412-1",
+        concept: "Compra insumos semanales (fríjol y arroz)",
+        amount: 640000,
+        status: "Contabilizado Siigo",
+        timestamp: "Hace 2 días, 10:05 a. m."
+      },
+      {
+        id: "DS-511",
+        docType: "gasto",
+        typeLabel: "Gasto / Compra",
+        party: "Empresas Públicas de Medellín (EPM)",
+        nit: "890.904.996-1",
+        concept: "Factura servicios públicos mensuales",
+        amount: 1450000,
+        status: "Contabilizado Siigo",
+        timestamp: "Hace 3 días, 3:20 p. m."
+      }
+    ]
+  }
 };
